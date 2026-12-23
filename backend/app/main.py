@@ -5,17 +5,28 @@ from sqlalchemy import text
 from app.database.connection import engine
 from app.database.base import Base
 from app.models.user import User
+from app.models.station import Station
+from app.models.train import Train
+
+from app.routes.users import router as user_router
+from app.routes.stations import router as station_router
 
 app = FastAPI(title="Tatkal Booking API")
-
+app.include_router(station_router)
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
 
+# Register user routes
+app.include_router(user_router)
+
+
 @app.get("/")
 def home():
-    return {"message": "Tatkal booking API is running"}
+    return {
+        "message": "Tatkal booking API is running"
+    }
 
 
 @app.get("/db-check")
