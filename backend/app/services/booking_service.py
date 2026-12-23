@@ -165,3 +165,127 @@ def create_booking(
     except Exception:
         db.rollback()
         raise
+
+# Cancel Booking
+def cancel_booking(
+    db: Session,
+    user_id: int,
+    booking_reference: str
+):
+
+    try:
+
+        # Find and lock the booking
+        booking = (
+            db.query(Booking)
+            .filter(
+                Booking.booking_reference == booking_reference,
+                Booking.user_id == user_id
+            )
+            .with_for_update()
+            .first()
+        )
+
+        if not booking:
+            raise BookingServiceError(
+                404,
+                "Booking not found"
+            )
+
+        # Check booking status
+        if booking.status != "CONFIRMED":
+            raise BookingServiceError(
+                409,
+                "Booking is already cancelled"
+            )
+
+        # Retrieve passengers belonging to booking
+        passengers = db.query(Passenger).filter(
+            Passenger.booking_id == booking.id
+        ).all()
+
+        if not passengers:
+            raise BookingServiceError(
+                409,
+                "No passenger records found for this booking"
+            )
+
+        seat_ids = sorted({
+            passenger.seat_id
+            for passenger in passengers
+        })
+
+        # Lock all seats belonging to this booking
+        seats = (
+            db.query(Seat)
+            .filter(
+                Seat.id.in_(seat_ids),
+                Seat.schedule_id == booking.schedule_id
+            )
+            .order_by(Seat.id)
+            .with_for_update()
+            .all()
+        )
+
+        if len(seats) != len(seat_ids):
+            raise BookingServiceError(
+                409,
+                "Booking seat records are inconsistent"
+            )
+
+        # Ensure seats are currently booked
+        for seat in seats:
+
+            if seat.status != "BOOKED":
+                raise BookingServiceError(
+                    409,
+                    f"Seat {seat.seat_number} cannot be released safely"
+                )
+
+        # Release seats
+        for seat in seats:
+            seat.status = "AVAILABLE"
+
+        # Update booking status
+        booking.status = "CANCELLED"
+
+        # Save both changes together
+        db.commit()
+
+        db.refresh(booking)
+
+        # Return updated booking information
+        return {
+            "id": booking.id,
+            "booking_reference": booking.booking_reference,
+            "user_id": booking.user_id,
+            "schedule_id": booking.schedule_id,
+            "status": booking.status,
+            "created_at": booking.created_at,
+            "passengers": [
+                {
+                    "id": passenger.id,
+                    "booking_id": passenger.booking_id,
+                    "seat_id": passenger.seat_id,
+                    "passenger_name": passenger.passenger_name,
+                    "age": passenger.age,
+                    "gender": passenger.gender
+                }
+                for passenger in passengers
+            ]
+        }
+
+    except BookingServiceError:
+        db.rollback()
+        raise
+
+    except IntegrityError:
+        db.rollback()
+        raise BookingServiceError(
+            409,
+            "Cancellation could not be completed"
+        )
+
+    except Exception:
+        db.rollback()
+        raise
