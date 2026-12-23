@@ -7,19 +7,21 @@ from app.database.base import Base
 from app.models.user import User
 from app.models.station import Station
 from app.models.train import Train
-
+from app.routes.trains import router as train_router
 from app.routes.users import router as user_router
 from app.routes.stations import router as station_router
 
 app = FastAPI(title="Tatkal Booking API")
 app.include_router(station_router)
+app.include_router(train_router)
+app.include_router(user_router)
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
 
 # Register user routes
-app.include_router(user_router)
+
 
 
 @app.get("/")
