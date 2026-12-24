@@ -486,3 +486,16 @@ After the README is pushed, we'll do one final review.
   </row>
 </box>
 
+## 📸 Application Screenshots
+
+### Homepage
+![Homepage](screenshots/homepage.png)
+
+### Train Search
+![Train Search](screenshots/train-search.png)
+
+### Seat Selection
+![Seat Selection](screenshots/seat-selection.png)
+
+### Booking History
+![Booking History](screenshots/booking-history.png)
