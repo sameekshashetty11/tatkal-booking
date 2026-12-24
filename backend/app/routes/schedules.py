@@ -1,5 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException,Query
 from sqlalchemy.exc import IntegrityError
 
 from app.database.session import get_db
@@ -7,6 +6,19 @@ from app.models.train import Train
 from app.models.schedule import TrainSchedule
 from app.models.seat import Seat
 from app.schemas.schedule import ScheduleCreate, ScheduleResponse
+from datetime import date
+
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, aliased
+
+from app.models.station import Station
+
+
+
+
+
+
+
 
 from app.schemas.seat import (
     SeatResponse,
@@ -197,4 +209,142 @@ def get_seat_availability(
 
         "total_available": total_available,
         "total_booked": len(seats) - total_available
+    }
+
+# Search trains by source, destination and journey date
+@router.get("/search")
+def search_trains(
+    source: str = Query(..., min_length=1),
+    destination: str = Query(..., min_length=1),
+    journey_date: date = Query(...),
+    quota: str = Query("TATKAL"),
+    db: Session = Depends(get_db)
+):
+
+    # Clean user inputs
+    source = source.strip().lower()
+    destination = destination.strip().lower()
+    quota = quota.strip().upper()
+
+    # Validate source and destination
+    if source == destination:
+        raise HTTPException(
+            status_code=400,
+            detail="Source and destination cannot be the same"
+        )
+
+    # Validate quota
+    if quota not in ["TATKAL", "GENERAL"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Quota must be TATKAL or GENERAL"
+        )
+
+    # Create aliases for source and destination stations
+    SourceStation = aliased(Station)
+    DestinationStation = aliased(Station)
+
+    # Match station code, station name or city
+    source_filter = or_(
+        func.lower(SourceStation.station_code) == source,
+        func.lower(SourceStation.station_name) == source,
+        func.lower(SourceStation.city) == source
+    )
+
+    destination_filter = or_(
+        func.lower(DestinationStation.station_code) == destination,
+        func.lower(DestinationStation.station_name) == destination,
+        func.lower(DestinationStation.city) == destination
+    )
+
+    # Find matching train schedules
+    results = (
+        db.query(
+            TrainSchedule,
+            Train,
+            SourceStation,
+            DestinationStation
+        )
+        .join(Train, TrainSchedule.train_id == Train.id)
+        .join(
+            SourceStation,
+            Train.source_station_id == SourceStation.id
+        )
+        .join(
+            DestinationStation,
+            Train.destination_station_id == DestinationStation.id
+        )
+        .filter(
+            source_filter,
+            destination_filter,
+            TrainSchedule.journey_date == journey_date
+        )
+        .order_by(Train.departure_time)
+        .all()
+    )
+
+    # Prepare search results
+    train_results = []
+
+    for schedule, train, source_station, destination_station in results:
+
+        # Get available seats grouped by quota
+        availability_rows = (
+            db.query(
+                Seat.quota_type,
+                func.count(Seat.id)
+            )
+            .filter(
+                Seat.schedule_id == schedule.id,
+                Seat.status == "AVAILABLE"
+            )
+            .group_by(Seat.quota_type)
+            .all()
+        )
+
+        availability = {
+            quota_name: count
+            for quota_name, count in availability_rows
+        }
+
+        tatkal_available = availability.get("TATKAL", 0)
+        general_available = availability.get("GENERAL", 0)
+
+        selected_quota_available = availability.get(quota, 0)
+
+        train_results.append({
+
+            "schedule_id": schedule.id,
+            "train_id": train.id,
+
+            "train_number": train.train_number,
+            "train_name": train.train_name,
+
+            "source_station": source_station.station_name,
+            "source_station_code": source_station.station_code,
+
+            "destination_station": destination_station.station_name,
+            "destination_station_code": destination_station.station_code,
+
+            "departure_time": train.departure_time.strftime("%H:%M:%S"),
+            "arrival_time": train.arrival_time.strftime("%H:%M:%S"),
+
+            "journey_date": schedule.journey_date.isoformat(),
+
+            "total_seats": train.total_seats,
+
+            "tatkal_available": tatkal_available,
+            "general_available": general_available,
+
+            "selected_quota": quota,
+            "available_for_selected_quota": selected_quota_available
+        })
+
+    return {
+        "source": source,
+        "destination": destination,
+        "journey_date": journey_date.isoformat(),
+        "quota": quota,
+        "total_trains": len(train_results),
+        "trains": train_results
     }
