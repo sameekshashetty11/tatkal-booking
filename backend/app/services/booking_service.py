@@ -3,6 +3,8 @@ import secrets
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
+from app.core.date_utils import india_today, india_now
+from app.models.train import Train
 from app.models.booking import Booking
 from app.models.passenger import Passenger
 from app.models.seat import Seat
@@ -38,7 +40,6 @@ def create_booking(
             400,
             "A seat cannot be selected more than once"
         )
-
     # Check whether schedule exists
     schedule = db.query(TrainSchedule).filter(
         TrainSchedule.id == booking_data.schedule_id
@@ -51,6 +52,40 @@ def create_booking(
         )
 
     try:
+
+        # Prevent booking tickets for past journey dates
+        if schedule.journey_date < india_today():
+            raise BookingServiceError(
+                400,
+                "Cannot book tickets for a past journey date"
+            )
+
+        # Check whether the train exists
+        train = db.query(Train).filter(
+            Train.id == schedule.train_id
+        ).first()
+
+        if not train:
+            raise BookingServiceError(
+                404,
+                "Train not found"
+            )
+
+        # Get current Indian time
+        current_datetime = india_now()
+
+        # Prevent booking after the train has departed
+        if schedule.journey_date == current_datetime.date():
+
+            current_time = current_datetime.time().replace(
+                tzinfo=None
+            )
+
+            if train.departure_time <= current_time:
+                raise BookingServiceError(
+                    400,
+                    "Booking is closed because the train has already departed"
+                )
 
         # Lock the selected seat rows
         # This prevents simultaneous users from booking
@@ -72,7 +107,17 @@ def create_booking(
                 404,
                 "One or more seats were not found in this schedule"
             )
-
+        if len(seats) != len(seat_ids):
+             raise BookingServiceError(
+        404,
+        "One or more seats were not found in this schedule"
+    )
+        for seat in seats:
+            if seat.quota_type != booking_data.quota_type:
+                raise BookingServiceError(
+            400,
+            "One or more selected seats do not belong to the selected quota"
+        )
         # Check seat availability
         for seat in seats:
 
@@ -165,6 +210,7 @@ def create_booking(
     except Exception:
         db.rollback()
         raise
+
 
 # Cancel Booking
 def cancel_booking(

@@ -1,6 +1,6 @@
 from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
-
+from typing import Literal
 from app.schemas.passenger import (
     PassengerCreate,
     PassengerResponse
@@ -11,6 +11,8 @@ from app.schemas.passenger import (
 class BookingCreate(BaseModel):
 
     schedule_id: int = Field(gt=0)
+
+    quota_type: Literal["TATKAL", "GENERAL"]
 
     passengers: list[PassengerCreate] = Field(
         min_length=1

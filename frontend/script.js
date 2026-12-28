@@ -909,10 +909,11 @@ passengerForm.addEventListener("submit", async function(event) {
     });
 
     // Prepare booking request
-    const bookingData = {
-        schedule_id: Number(currentScheduleId),
-        passengers: passengers
-    };
+const bookingData = {
+    schedule_id: Number(currentScheduleId),
+    quota_type: currentQuota,
+    passengers: passengers
+};
 
     try {
 

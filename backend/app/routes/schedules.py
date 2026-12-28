@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException,Query
 from sqlalchemy.exc import IntegrityError
 
+
 from app.database.session import get_db
 from app.models.train import Train
 from app.models.schedule import TrainSchedule
 from app.models.seat import Seat
 from app.schemas.schedule import ScheduleCreate, ScheduleResponse
 from datetime import date
+from app.core.date_utils import india_today,india_now
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, aliased
@@ -41,6 +43,12 @@ def create_schedule(
     schedule_data: ScheduleCreate,
     db: Session = Depends(get_db)
 ):
+        # Prevent creation of schedules for past dates
+    if schedule_data.journey_date < india_today():
+        raise HTTPException(
+            status_code=400,
+            detail="Journey date cannot be in the past"
+        )
 
     # Check whether train exists
     train = db.query(Train).filter(
@@ -225,6 +233,12 @@ def search_trains(
     source = source.strip().lower()
     destination = destination.strip().lower()
     quota = quota.strip().upper()
+        # Prevent searching for past journey dates
+    if journey_date < india_today():
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot search for trains on a past date"
+        )
 
     # Validate source and destination
     if source == destination:
@@ -239,6 +253,9 @@ def search_trains(
             status_code=400,
             detail="Quota must be TATKAL or GENERAL"
         )
+    # Get current Indian date and time
+    current_datetime = india_now()
+    current_time = current_datetime.time().replace(tzinfo=None)
 
     # Create aliases for source and destination stations
     SourceStation = aliased(Station)
@@ -287,7 +304,9 @@ def search_trains(
     train_results = []
 
     for schedule, train, source_station, destination_station in results:
-
+        if schedule.journey_date == current_datetime.date():
+             if train.departure_time <= current_time:
+                 continue
         # Get available seats grouped by quota
         availability_rows = (
             db.query(
