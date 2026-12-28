@@ -387,26 +387,29 @@ This was manually tested using two simultaneous booking requests. In each of two
 
 ## 🧪 Testing
 
-The following functionality has been manually tested in the local development environment:
+The backend includes an automated test suite built using Pytest and FastAPI TestClient.
 
-- User registration and login.
-- JWT authentication and profile retrieval.
-- Station and train creation.
-- Train schedule creation.
-- Seat inventory generation.
-- Train search using station details and journey date.
-- Seat availability checking.
-- Passenger detail submission.
-- Successful ticket booking.
-- Booking history retrieval.
-- Ticket cancellation.
-- Seat release after cancellation.
-- Duplicate cancellation rejection.
-- Concurrent booking attempts for the same seat.
+### Automated Backend Testing
 
-Swagger UI was used for backend API testing, while the frontend was tested through the browser using Live Server.
+The test suite currently contains 59 test cases covering:
 
----
+- User registration and authentication.
+- JWT token validation.
+- Station and train APIs.
+- Schedule creation and validation.
+- Train search and seat availability.
+- Successful and failed bookings.
+- Duplicate seat booking prevention.
+- Passenger data validation.
+- Booking history and ownership.
+- Booking cancellation and seat release.
+
+### Running Automated Tests
+
+Navigate to the backend directory:
+
+```powershell
+cd backend
 
 ## 🚀 Future Improvements
 
