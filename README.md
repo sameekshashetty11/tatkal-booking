@@ -542,3 +542,20 @@ Developed as a full-stack project to demonstrate REST API development, database 
 **GitHub Repository:**
 
 https://github.com/sameekshashetty11/tatkal-booking
+## 🌐 Live Deployment
+
+- Frontend: https://tatkal-booking-frontend.vercel.app
+- Backend: https://tatkal-booking-production.up.railway.app
+- API Documentation: https://tatkal-booking-production.up.railway.app/docs
+
+### Deployment Architecture
+
+- Frontend: Vercel
+- Backend: Railway (FastAPI)
+- Database: Neon PostgreSQL
+
+### Production Environment Variables
+
+- DATABASE_URL
+- SECRET_KEY
+- FRONTEND_URL
