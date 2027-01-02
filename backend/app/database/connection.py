@@ -1,22 +1,35 @@
 import os
+
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
-# Load environment variables
 load_dotenv()
 
-# Check whether a custom database URL is provided
 database_url = os.getenv("DATABASE_URL")
 
 if database_url:
 
-    # Use the provided database URL
+    # Use Psycopg 3 for PostgreSQL URLs
+    if database_url.startswith("postgres://"):
+        database_url = database_url.replace(
+            "postgres://",
+            "postgresql+psycopg://",
+            1
+        )
+
+    elif database_url.startswith("postgresql://"):
+        database_url = database_url.replace(
+            "postgresql://",
+            "postgresql+psycopg://",
+            1
+        )
+
     engine_options = {
         "pool_pre_ping": True
     }
 
-    # SQLite-specific configuration
+    # SQLite-specific configuration for automated tests
     if database_url.startswith("sqlite"):
         engine_options["connect_args"] = {
             "check_same_thread": False
@@ -29,7 +42,7 @@ if database_url:
 
 else:
 
-    # Default application database: PostgreSQL
+    # Default PostgreSQL configuration
     postgres_url = URL.create(
         drivername="postgresql+psycopg",
         username=os.getenv("DB_USER"),
